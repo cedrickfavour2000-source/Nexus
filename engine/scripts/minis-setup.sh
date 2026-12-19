@@ -6,7 +6,7 @@ case "$ARCH" in x86_64|aarch64) ;; *) echo "Unsupported Alpine musl architecture
 
 apk update
 apk add --no-cache \
-  bash build-base cmake clang llvm llvm-dev libclang libclang-dev \
+  bash build-base cmake clang llvm llvm-dev clang-dev clang-libs \
   python3 pkgconf musl-dev linux-headers curl git perl \
   ca-certificates openssl-dev zlib-dev libffi-dev file pax-utils \
   fontconfig ttf-dejavu
@@ -20,9 +20,7 @@ case "$(rustc -vV | sed -n 's/^host: //p')" in
   *unknown-linux-musl) ;;
   *) echo "Rust host target is not musl; refusing an accidental glibc build." >&2; exit 4 ;;
 esac
-if command -v llvm-config >/dev/null 2>&1; then
-  LIBCLANG_DIR="$(llvm-config --libdir)"
-  [ -d "$LIBCLANG_DIR" ] && export LIBCLANG_PATH="$LIBCLANG_DIR"
-fi
+LIBCLANG_SO="$(ls /usr/lib/llvm*/lib/libclang.so* /usr/lib/libclang.so* 2>/dev/null | head -1 || true)"
+[ -n "$LIBCLANG_SO" ] && export LIBCLANG_PATH="$(dirname "$LIBCLANG_SO")"
 printf 'LIBCLANG_PATH=%s\n' "${LIBCLANG_PATH:-auto}"
 echo "Build dependencies and stable musl Rust toolchain are ready."

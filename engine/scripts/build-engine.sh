@@ -23,9 +23,11 @@ if [ -f /etc/alpine-release ]; then
 fi
 export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
-if command -v llvm-config >/dev/null 2>&1 && [ -z "${LIBCLANG_PATH:-}" ]; then
-  LIBCLANG_PATH="$(llvm-config --libdir)"; export LIBCLANG_PATH
+if [ -z "${LIBCLANG_PATH:-}" ]; then
+  LIBCLANG_SO="$(ls /usr/lib/llvm*/lib/libclang.so* /usr/lib/libclang.so* 2>/dev/null | head -1 || true)"
+  [ -n "$LIBCLANG_SO" ] && { LIBCLANG_PATH="$(dirname "$LIBCLANG_SO")"; export LIBCLANG_PATH; }
 fi
+echo "LIBCLANG_PATH=${LIBCLANG_PATH:-unset}"
 cd "$ENGINE"
 echo "Building obscura ($FEATURES) for $HOST at $(git rev-parse --short HEAD)"
 cargo build --release --locked -p obscura-cli --bin obscura --bin obscura-worker --features "$FEATURES"

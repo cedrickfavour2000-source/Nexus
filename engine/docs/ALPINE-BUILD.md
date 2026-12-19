@@ -15,7 +15,7 @@ Alpine's packaged Rust can lag current stable and the upstream's declared compil
 
 ## Native dependencies
 
-`build-base`, `cmake`, `clang`, `llvm`, `llvm-dev`, `libclang`, `libclang-dev`, `musl-dev`, `linux-headers`, `pkgconf`, `python3`, `perl`, `curl`, `git`, `ca-certificates`, `openssl-dev`, `zlib-dev`, `libffi-dev`, `fontconfig`, fonts, `file`, `pax-utils`.
+`build-base`, `cmake`, `clang`, `llvm`, `llvm-dev`, `clang-dev`, `clang-libs`, `musl-dev`, `linux-headers`, `pkgconf`, `python3`, `perl`, `curl`, `git`, `ca-certificates`, `openssl-dev`, `zlib-dev`, `libffi-dev`, `fontconfig`, fonts, `file`, `pax-utils`.
 
 The stealth build includes BoringSSL and bindgen, so CMake, Clang and libclang are required. Rendering builds use the upstream render feature.
 

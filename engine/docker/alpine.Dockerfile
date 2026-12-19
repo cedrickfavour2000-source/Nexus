@@ -1,7 +1,7 @@
 # Build context: the engine/ directory, e.g. docker build -f docker/alpine.Dockerfile .
 # Native Alpine/musl build. This is a source build, not a glibc binary copied in.
 FROM alpine:3.23 AS build
-RUN apk add --no-cache bash build-base cmake clang llvm llvm-dev libclang libclang-dev \
+RUN apk add --no-cache bash build-base cmake clang llvm llvm-dev clang-dev clang-libs \
     python3 pkgconf musl-dev linux-headers curl git perl ca-certificates openssl-dev \
     zlib-dev libffi-dev file pax-utils fontconfig ttf-dejavu
 WORKDIR /src
