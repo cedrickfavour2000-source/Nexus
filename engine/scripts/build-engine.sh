@@ -19,8 +19,14 @@ if [ -f /etc/alpine-release ]; then
   case "$HOST" in *unknown-linux-musl) ;; *) echo "Alpine build requires a musl Rust host target (got $HOST)." >&2; exit 3 ;; esac
   # rustup's musl target links statically by default; make it explicit so the
   # binary runs on any Alpine (or empty) root without musl version coupling.
-  export RUSTFLAGS="${RUSTFLAGS:--C target-feature=+crt-static}"
+  # Apply crt-static only to the target (not host proc-macros) via --target.
+  if [ "${NEXUS_DYNAMIC:-0}" != "1" ]; then
+    TVAR="CARGO_TARGET_$(echo "$HOST" | tr 'a-z-' 'A-Z_')_RUSTFLAGS"
+    export "$TVAR=-C target-feature=+crt-static"
+  fi
+  TARGET_ARGS="--target $HOST"
 fi
+TARGET_ARGS="${TARGET_ARGS:-}"
 export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 if [ -z "${LIBCLANG_PATH:-}" ]; then
@@ -29,12 +35,15 @@ if [ -z "${LIBCLANG_PATH:-}" ]; then
 fi
 echo "LIBCLANG_PATH=${LIBCLANG_PATH:-unset}"
 cd "$ENGINE"
+if [ -n "$TARGET_ARGS" ]; then OUT="$ENGINE/target/$HOST/release"; else OUT="$ENGINE/target/release"; fi
 echo "Building obscura ($FEATURES) for $HOST at $(git rev-parse --short HEAD)"
-cargo build --release --locked -p obscura-cli --bin obscura --bin obscura-worker --features "$FEATURES"
+cargo build --release --locked $TARGET_ARGS -p obscura-cli --bin obscura --bin obscura-worker --features "$FEATURES"
 for b in obscura obscura-worker; do
-  [ -x "$ENGINE/target/release/$b" ] || { echo "Build reported success but $b is missing" >&2; exit 5; }
+  [ -x "$OUT/$b" ] || { echo "Build reported success but $b is missing" >&2; exit 5; }
 done
-"$ENGINE/target/release/obscura" --version
-"$ROOT/scripts/verify-binary.sh" "$ENGINE/target/release/obscura"
-"$ROOT/scripts/verify-binary.sh" "$ENGINE/target/release/obscura-worker" --no-help
+"$OUT/obscura" --version
+"$ROOT/scripts/verify-binary.sh" "$OUT/obscura"
+"$ROOT/scripts/verify-binary.sh" "$OUT/obscura-worker" --no-help
 echo "NEXUS engine build and local verification completed."
+mkdir -p "$ROOT/dist" && cp "$OUT/obscura" "$OUT/obscura-worker" "$ROOT/dist/"
+echo "Binaries copied to $ROOT/dist"

@@ -6,3 +6,4 @@ engine/vendor/
 **/target/
 .env
 *.log
+engine/dist/
