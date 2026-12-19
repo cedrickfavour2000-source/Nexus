@@ -31,8 +31,9 @@ jobs:
           ROOT="$(mktemp -d)"
           python3 nexusctl.py --root "$ROOT" init
           python3 nexusctl.py --root "$ROOT" serve --port 8799 &
+          PID=$!
           for i in $(seq 1 30); do [ -f "$ROOT/control.token" ] && curl -fs -o /dev/null http://127.0.0.1:8799/ && break; sleep 0.5; done
           TOKEN="$(cat "$ROOT/control.token")"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8799/api/health)" = 401
           curl -fs -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8799/api/health | grep '"ok": true'
-          kill %1
+          kill "$PID" 2>/dev/null || true

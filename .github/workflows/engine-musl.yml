@@ -38,8 +38,9 @@ jobs:
         run: |
           B=vendor/obscura/target/release/obscura
           OBSCURA_CDP_TOKEN=0123456789abcdef0123456789abcdef $B serve --port 9333 --quiet &
+          PID=$!
           for i in $(seq 1 60); do wget -q -O- --header "Authorization: Bearer 0123456789abcdef0123456789abcdef" http://127.0.0.1:9333/json/version && break; sleep 1; done
-          kill %1
+          kill "$PID" 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
           name: obscura-x86_64-linux-musl
