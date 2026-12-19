@@ -48,7 +48,7 @@ No CLI flag or env var exists at the pinned ref for:
 
 The dashboard and `GET /api/profiles/{id}/engine` label these "stored only".
 
-## CDP discovery surface (what NEXUS's tab list uses)
+## CDP surface NEXUS uses
 
 `crates/obscura-cdp/src/server.rs` discovery routing (~1226): only
 `/json`, `/json/list`, `/json/version`, `/json/protocol`.
@@ -59,10 +59,13 @@ There is **no** `/json/new`, `/json/close` or `/json/activate`
 `Target.activateTarget` exist over the WebSocket
 (`crates/obscura-cdp/src/domains/target.rs` ~47, ~65, ~219, ~248), but each CDP
 connection has its own pages and V8 isolates (serve `--max-connections` doc,
-main.rs ~113). A tab opened by a short control request would vanish when that
-request disconnects, so NEXUS lists tabs read-only and leaves open/close to the
-agent holding the CDP WebSocket (Puppeteer `connect`, Playwright
-`connectOverCDP`, with header `Authorization: Bearer <profile cdp_token>`).
+main.rs ~113). Since 0.7.0 NEXUS keeps one persistent WebSocket to `/devtools/browser` per
+running profile, so tabs it opens stay alive. Navigate/reload go through a flat
+session from `Target.attachToTarget {flatten:true}` (tested upstream, server.rs
+~3265) to `Page.navigate` / `Page.reload` (`domains/page.rs` ~1508, ~1515).
+Agents can still use their own connection (Puppeteer `connect`, Playwright
+`connectOverCDP`, header `Authorization: Bearer <profile cdp_token>`); tabs they
+open belong to their connection.
 
 ## Build features
 

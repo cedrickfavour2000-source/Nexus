@@ -1,4 +1,4 @@
-# Architecture (0.6.0)
+# Architecture (0.7.0)
 
 ```text
 Dashboard (ui/index.html)
@@ -6,7 +6,7 @@ Dashboard (ui/index.html)
      ▼
 control/nexus/server.py ── store.py   atomic JSON, one directory per profile
      │                  ── engine.py  profile settings → verified Obscura flags/env
-     │                  ── cdp.py     read-only /json/list per profile
+     │                  ── cdp.py     persistent CDP WebSocket per profile (tabs)
      ▼  one process per profile
 obscura serve --port <p> --storage-dir <profile>/Default   (OBSCURA_CDP_TOKEN per profile)
      ▲

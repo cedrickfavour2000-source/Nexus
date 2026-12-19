@@ -1,4 +1,4 @@
-# Local API (0.6.0)
+# Local API (0.7.0)
 
 Base URL: `http://127.0.0.1:8765`. Every `/api/*` route requires
 `Authorization: Bearer <control.token>`. Loopback only.
@@ -8,7 +8,12 @@ Base URL: `http://127.0.0.1:8765`. Every `/api/*` route requires
 - `GET /api/profiles/{id}`
 - `GET /api/profiles/{id}/logs`
 - `GET /api/profiles/{id}/engine` — exact launch args, env (secrets masked), applied vs stored-only settings
-- `GET /api/profiles/{id}/tabs` — running profiles only; read-only list of CDP targets from the engine's `/json/list` `{cdp_port, tabs:[{id,type,title,url,webSocketDebuggerUrl}]}`; 502 if the engine's CDP port is unreachable
+- `GET /api/profiles/{id}/tabs` — running profiles only; tabs held by NEXUS's persistent CDP connection `{cdp_port, connected, tabs:[{id,type,title,url}]}` (via `Target.getTargets`); 502 if the engine's CDP is unreachable
+- `POST /api/profiles/{id}/tabs` `{url}` — open a tab (`Target.createTarget`) → `201 {id}`
+- `POST /api/profiles/{id}/tabs/{tab}/navigate` `{url}` — `Page.navigate` (via flat session from `Target.attachToTarget`)
+- `POST /api/profiles/{id}/tabs/{tab}/reload` — `Page.reload`
+- `POST /api/profiles/{id}/tabs/{tab}/activate` — `Target.activateTarget` (no-op in Obscura headless, accepted)
+- `POST /api/profiles/{id}/tabs/{tab}/close` — `Target.closeTarget`
 - `POST /api/profiles` — `{name, fingerprint?, proxy?, tags?, startup_urls?, notes?, stealth?}`
 - `PATCH /api/profiles/{id}` — partial update; `id`, `created_at`, `cdp_port`, `cdp_token` are immutable
 - `DELETE /api/profiles/{id}` — stopped profiles only
@@ -20,6 +25,10 @@ Fingerprint fields: `timezone`, `geolocation {latitude, longitude}`, `seed` (u32
 plus stored-only `language`, `languages`, `viewport`, `color_scheme`,
 `reduced_motion`, `hardware_concurrency`, `device_memory_gb`.
 
-Opening/closing tabs is not an API route: Obscura has no `/json/new` or
-`/json/close`, and pages live inside a CDP connection. Use your agent's CDP
-connection for that (see docs/ENGINE-FLAGS.md).
+Tab routes return 400 if the profile is not running or the engine rejects the
+command (e.g. unknown tab id), 404 for unknown actions, 502 if CDP is unreachable.
+NEXUS holds one persistent CDP WebSocket per running profile (Obscura pages live
+inside the connection that created them); it is closed when the profile stops
+and re-opened automatically on the next call after a drop. Sources:
+`crates/obscura-cdp/src/domains/target.rs` 47–248, `domains/page.rs` ~1508/1515,
+`server.rs` bearer auth ~98.

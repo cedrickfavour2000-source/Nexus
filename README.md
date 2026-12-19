@@ -1,10 +1,10 @@
-# NEXUS Browser 0.6.0
+# NEXUS Browser 0.7.0
 
 A local profile manager and control plane for the Obscura headless agent
 browser, built Alpine/musl-first.
 
 - `engine/` — pinned Obscura source bootstrap, static musl build, Dockerfiles, engine docs
-- `control/` — **canonical control plane** (Python 3.10+, standard library only): profiles, process supervision, loopback API, CDP tab listing
+- `control/` — **canonical control plane** (Python 3.10+, standard library only): profiles, process supervision, loopback API, persistent CDP tab control
 - `ui/` — dashboard served by the control plane
 - `crates/` — Rust 0.4 control-plane experiment, **frozen** (see `crates/README.md`)
 - `docs/` — architecture, API, operations, security, verified engine flags
@@ -12,12 +12,25 @@ browser, built Alpine/musl-first.
 
 ## Status
 
-- Control plane: working and tested (13 unit tests, CLI and server smoke tests).
-- Engine: not yet compiled for this project. The build is now wired to the real
-  upstream features and to rusty_v8's published musl static libs; the first
-  successful build (CI `engine-static-musl`, or locally on Alpine) is the next milestone.
+- Control plane: working and tested (unit tests with a fake CDP engine, CLI and server smoke tests in CI).
+- Engine: **built.** CI `engine-static-musl` compiles Obscura (pinned d72fb833, features
+  `render,stealth`) on Alpine 3.23 x86_64 and smoke-tests `serve` + authenticated
+  `/json/version`. Prebuilt download: GitHub Release `nexus-engine-v0.6.0-musl`
+  (`obscura-x86_64-linux-musl.tar.gz`). It is **dynamically linked against musl**:
+  run `apk add libgcc libstdc++` first. x86_64 only for now.
+- Tabs (new in 0.7): NEXUS keeps one persistent CDP WebSocket per running profile, so
+  tabs opened from the dashboard/API stay alive. See "Tabs" below.
 - Engine flags: every launch flag/env var NEXUS uses is verified against the
   pinned Obscura source. See `docs/ENGINE-FLAGS.md`.
+
+## 0. Or just download the engine
+
+```sh
+apk add --no-cache libgcc libstdc++ curl
+curl -LO https://github.com/cedrickfavour2000-source/Nexus/releases/download/nexus-engine-v0.6.0-musl/obscura-x86_64-linux-musl.tar.gz
+tar xzf obscura-x86_64-linux-musl.tar.gz
+export NEXUS_ENGINE="$PWD/obscura-x86_64-linux-musl/obscura"   # keep obscura-worker next to it
+```
 
 ## 1. Build the engine (Alpine, x86_64 or aarch64)
 
@@ -29,7 +42,7 @@ CARGO_BUILD_JOBS=1 ./scripts/build-engine.sh   # builds obscura + obscura-worker
 ```
 
 Allow ~5 GB disk. Use `CARGO_BUILD_JOBS=1` on small containers. Copy
-`obscura` and `obscura-worker` together (the worker must sit next to `obscura`).
+`obscura` and `obscura-worker` together (the worker must sit next to `obscura`). Build output is copied to `engine/dist/`.
 
 ## 2. Run the control plane
 
@@ -37,7 +50,7 @@ Allow ~5 GB disk. Use `CARGO_BUILD_JOBS=1` on small containers. Copy
 apk add --no-cache python3
 cd control
 python3 nexusctl.py init
-export NEXUS_ENGINE=/path/to/engine/vendor/obscura/target/release/obscura   # or set engine.executable in ~/.nexus-browser/config.json
+export NEXUS_ENGINE=/path/to/engine/dist/obscura   # or set engine.executable in ~/.nexus-browser/config.json
 python3 nexusctl.py serve           # or ../scripts/run.sh
 ```
 
@@ -58,6 +71,21 @@ const browser = await puppeteer.connect({
 
 `python3 nexusctl.py engine <profile-id>` prints the exact launch plan and which
 settings are applied vs stored only.
+
+## Tabs (0.7)
+
+Obscura ties pages to the CDP connection that created them. NEXUS therefore
+holds **one persistent WebSocket per running profile** (stdlib client, profile
+Bearer token) and routes tab actions through it:
+
+- dashboard: **Tabs** on a running profile → open URL, Switch, Go to…, Reload, Close
+- API: `GET/POST /api/profiles/{id}/tabs`, `POST /api/profiles/{id}/tabs/{tab}/close|activate|reload|navigate`
+
+Tabs live until you close them or stop the profile. If the connection drops,
+NEXUS reconnects on the next call; tabs owned by the dropped connection are
+gone (engine behaviour). Tabs opened by your own agent's CDP connection belong
+to that connection and are not listed here. `Target.activateTarget` is accepted
+by Obscura but is a no-op in a headless engine.
 
 ## What is applied vs stored
 

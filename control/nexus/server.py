@@ -7,8 +7,9 @@ from . import __version__, cdp, engine
 from .store import ProfileStore, atomic_json, secure_dir
 
 class ProcessManager:
-    def __init__(self, store):
+    def __init__(self, store, cdp_manager=None):
         self.store = store
+        self.cdp = cdp_manager or cdp.CDPManager()
         self.children = {}
         self.lock = threading.RLock()
         self.log_handles = {}
@@ -21,6 +22,7 @@ class ProcessManager:
                     dead.append(pid)
             for pid in dead:
                 self.children.pop(pid, None)
+                self.cdp.drop(pid)
                 h = self.log_handles.pop(pid, None)
                 if h:
                     h.close()
@@ -66,6 +68,7 @@ class ProcessManager:
             if not proc:
                 raise RuntimeError("profile is not running")
             proc.terminate()
+        self.cdp.drop(pid)
         try:
             proc.wait(timeout=8)
         except Exception:
@@ -118,6 +121,33 @@ class Handler(BaseHTTPRequestHandler):
     def _pid(self, path):
         return unquote(path.split("/")[3])
 
+    def _running(self, pid):
+        if self.server.manager.status(pid)["status"] != "running":
+            raise RuntimeError("profile is not running")
+        return self.server.store.get(pid)
+
+    def _tab_action(self, path, body):
+        """POST /api/profiles/{id}/tabs                      {url}  open
+           POST /api/profiles/{id}/tabs/{tab}/{action}       close|activate|reload|navigate {url}"""
+        parts = path.strip("/").split("/")
+        pid = unquote(parts[2])
+        p = self._running(pid)
+        m, args = self.server.manager.cdp, (pid, p["cdp_port"], p["cdp_token"])
+        try:
+            if len(parts) == 4:
+                return self._json(201, m.open(*args, body.get("url") or "about:blank"))
+            if len(parts) == 6:
+                tid, action = unquote(parts[4]), parts[5]
+                if action == "close": return self._json(200, m.close_tab(*args, tid))
+                if action == "activate": return self._json(200, m.activate(*args, tid))
+                if action == "reload": return self._json(200, m.reload(*args, tid))
+                if action == "navigate": return self._json(200, m.navigate(*args, tid, body.get("url", "")))
+            return self._json(404, {"error": "not found"})
+        except (OSError, EOFError) as e:
+            return self._json(502, {"error": "engine CDP not reachable: " + str(e)})
+        except cdp.CDPError as e:
+            return self._json(400, {"error": str(e)})
+
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/" or path == "/index.html":
@@ -144,14 +174,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"settings": engine.settings_report(p), "args": args, "env": safe_env})
             if path.startswith("/api/profiles/") and path.endswith("/tabs"):
                 pid = self._pid(path)
-                if self.server.manager.status(pid)["status"] != "running":
-                    raise RuntimeError("profile is not running")
-                p = self.server.store.get(pid)
+                p = self._running(pid)
                 try:
-                    tabs = cdp.list_targets(p["cdp_port"], p["cdp_token"])
-                except OSError as e:
+                    tabs = self.server.manager.cdp.tabs(pid, p["cdp_port"], p["cdp_token"])
+                except (OSError, EOFError, cdp.CDPError) as e:
                     return self._json(502, {"error": "engine CDP not reachable: " + str(e)})
-                return self._json(200, {"cdp_port": p["cdp_port"], "tabs": tabs})
+                return self._json(200, {"cdp_port": p["cdp_port"], "connected": True, "tabs": tabs})
             if path.startswith("/api/profiles/") and path.endswith("/logs"):
                 pid = self._pid(path)
                 log = self.server.store.profile_dir(pid) / "Logs" / "engine.log"
@@ -201,6 +229,8 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     Path(tmp).unlink(missing_ok=True)
                 return self._json(201, p)
+            if path.startswith("/api/profiles/") and len(path.strip("/").split("/")) in (4, 6) and path.strip("/").split("/")[3] == "tabs":
+                return self._tab_action(path, body)
             if path.startswith("/api/profiles/") and path.endswith("/start"):
                 return self._json(200, self.server.manager.start(self._pid(path)))
             if path.startswith("/api/profiles/") and path.endswith("/stop"):
@@ -294,4 +324,5 @@ def serve(root=None, host="127.0.0.1", port=None):
         pass
     finally:
         server.manager.shutdown()
+        server.manager.cdp.drop_all()
         server.server_close()

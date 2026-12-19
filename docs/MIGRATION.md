@@ -9,3 +9,12 @@
 - New routes: `/api/profiles/{id}/engine`, `/api/profiles/{id}/tabs`. Dashboard gains Engine and Tabs buttons, stealth, UA and platform fields.
 - Token file is now created 0600 atomically.
 - Build: builds `obscura` and `obscura-worker`, `--locked`, static musl; verify-binary fails on glibc binaries on Alpine.
+
+# Migration: 0.6.0 → 0.7.0
+
+- New: persistent CDP connection per running profile and tab routes (open, close,
+  activate, navigate, reload). `GET /tabs` now lists tabs held by NEXUS's own
+  connection (`Target.getTargets`) instead of the engine's `/json/list`.
+- Engine output is copied to `engine/dist/`; the build is dynamic musl
+  (`apk add libgcc libstdc++` at runtime).
+- No profile data changes.
