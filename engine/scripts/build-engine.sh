@@ -26,6 +26,9 @@ if [ -f /etc/alpine-release ]; then
     # use cargo's host-config split (unstable; enabled on stable via
     # RUSTC_BOOTSTRAP for cargo config only).
     export RUSTC_BOOTSTRAP=1
+    EXTRA_LINK=""
+    # aarch64: V8's cpu-arm64.cc needs __clear_cache from static libgcc.
+    case "$HOST" in aarch64-*) EXTRA_LINK=', "-C", "link-arg=-lgcc"' ;; esac
     mkdir -p "$ENGINE/.cargo"
     cat > "$ENGINE/.cargo/config.toml" <<EOF
 target-applies-to-host = false
@@ -38,7 +41,7 @@ host-config = true
 rustflags = ["-C", "target-feature=-crt-static"]
 
 [target.$HOST]
-rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=-Wl,--allow-multiple-definition"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=-Wl,--allow-multiple-definition"$EXTRA_LINK]
 EOF
     TARGET_ARGS="--target $HOST"
   else
