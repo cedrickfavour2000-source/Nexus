@@ -38,7 +38,7 @@ host-config = true
 rustflags = ["-C", "target-feature=-crt-static"]
 
 [target.$HOST]
-rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=-static-libstdc++", "-C", "link-arg=-static-libgcc"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=-Wl,--allow-multiple-definition"]
 EOF
     TARGET_ARGS="--target $HOST"
   else
