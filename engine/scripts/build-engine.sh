@@ -28,11 +28,11 @@ if [ -f /etc/alpine-release ]; then
     export RUSTC_BOOTSTRAP=1
     mkdir -p "$ENGINE/.cargo"
     cat > "$ENGINE/.cargo/config.toml" <<EOF
+target-applies-to-host = false
+
 [unstable]
 target-applies-to-host = true
 host-config = true
-
-target-applies-to-host = false
 
 [host]
 rustflags = ["-C", "target-feature=-crt-static"]
