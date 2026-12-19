@@ -17,14 +17,10 @@ export PATH="$HOME/.cargo/bin:$PATH"
 HOST="$(rustc -vV | sed -n 's/^host: //p')"
 if [ -f /etc/alpine-release ]; then
   case "$HOST" in *unknown-linux-musl) ;; *) echo "Alpine build requires a musl Rust host target (got $HOST)." >&2; exit 3 ;; esac
-  # rustup's musl target links statically by default; make it explicit so the
-  # binary runs on any Alpine (or empty) root without musl version coupling.
-  # Apply crt-static only to the target (not host proc-macros) via --target.
-  if [ "${NEXUS_DYNAMIC:-0}" != "1" ]; then
-    TVAR="CARGO_TARGET_$(echo "$HOST" | tr 'a-z-' 'A-Z_')_RUSTFLAGS"
-    export "$TVAR=-C target-feature=+crt-static"
-  fi
-  TARGET_ARGS="--target $HOST"
+  # rustup's musl toolchain defaults to crt-static, which breaks build scripts
+  # that dlopen libclang (bindgen) and proc-macros. Build dynamically against
+  # musl: runtime needs `apk add libgcc libstdc++` on Alpine.
+  export RUSTFLAGS="${RUSTFLAGS:--C target-feature=-crt-static}"
 fi
 TARGET_ARGS="${TARGET_ARGS:-}"
 export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
