@@ -15,9 +15,9 @@ browser, built Alpine/musl-first.
 - Control plane: working and tested (unit tests with a fake CDP engine, CLI and server smoke tests in CI).
 - Engine: **built.** CI `engine-static-musl` compiles Obscura (pinned d72fb833, features
   `render,stealth`) on Alpine 3.23 x86_64 and smoke-tests `serve` + authenticated
-  `/json/version`. Prebuilt download: GitHub Release `nexus-engine-v0.6.0-musl`
-  (`obscura-x86_64-linux-musl.tar.gz`). It is **dynamically linked against musl**:
-  run `apk add libgcc libstdc++` first. x86_64 only for now.
+  `/json/version`. GitHub Release `nexus-engine-v0.6.0-musl` has a **fully static**
+  build (`obscura-x86_64-linux-musl-static.tar.gz`, no dependencies, any x86_64 Linux)
+  and a dynamic-musl fallback (needs `apk add libgcc libstdc++`). x86_64 only for now.
 - Tabs (new in 0.7): NEXUS keeps one persistent CDP WebSocket per running profile, so
   tabs opened from the dashboard/API stay alive. See "Tabs" below.
 - Engine flags: every launch flag/env var NEXUS uses is verified against the
@@ -26,10 +26,10 @@ browser, built Alpine/musl-first.
 ## 0. Or just download the engine
 
 ```sh
-apk add --no-cache libgcc libstdc++ curl
-curl -LO https://github.com/cedrickfavour2000-source/Nexus/releases/download/nexus-engine-v0.6.0-musl/obscura-x86_64-linux-musl.tar.gz
-tar xzf obscura-x86_64-linux-musl.tar.gz
-export NEXUS_ENGINE="$PWD/obscura-x86_64-linux-musl/obscura"   # keep obscura-worker next to it
+apk add --no-cache curl
+curl -LO https://github.com/cedrickfavour2000-source/Nexus/releases/download/nexus-engine-v0.6.0-musl/obscura-x86_64-linux-musl-static.tar.gz
+tar xzf obscura-x86_64-linux-musl-static.tar.gz
+export NEXUS_ENGINE="$PWD/obscura-x86_64-linux-musl-static/obscura"   # keep obscura-worker next to it
 ```
 
 ## 1. Build the engine (Alpine, x86_64 or aarch64)
@@ -38,7 +38,7 @@ export NEXUS_ENGINE="$PWD/obscura-x86_64-linux-musl/obscura"   # keep obscura-wo
 cd engine
 ./scripts/minis-setup.sh            # apk deps + stable musl Rust via rustup
 ./scripts/bootstrap-engine.sh       # clone Obscura at the pinned SHA
-CARGO_BUILD_JOBS=1 ./scripts/build-engine.sh   # builds obscura + obscura-worker, then verifies
+CARGO_BUILD_JOBS=1 ./scripts/build-engine.sh   # dynamic musl; NEXUS_STATIC=1 for a fully static build
 ```
 
 Allow ~5 GB disk. Use `CARGO_BUILD_JOBS=1` on small containers. Copy
