@@ -1,0 +1,38 @@
+name: control-plane
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  test:
+    strategy:
+      matrix:
+        image: ["alpine:3.23", "python:3.10-slim", "python:3.13-slim"]
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python on Alpine
+        if: startsWith(matrix.image, 'alpine')
+        run: apk add --no-cache python3 curl
+      - name: Python on Debian
+        if: "!startsWith(matrix.image, 'alpine')"
+        run: apt-get update && apt-get install -y --no-install-recommends curl
+      - name: Unit tests
+        working-directory: control
+        run: python3 -m unittest discover -s tests -v
+      - name: CLI smoke test (init on a temp root)
+        working-directory: control
+        run: |
+          ROOT="$(mktemp -d)"
+          python3 nexusctl.py --root "$ROOT" init
+          python3 nexusctl.py --root "$ROOT" create Smoke
+          python3 nexusctl.py --root "$ROOT" list
+      - name: Server smoke test
+        working-directory: control
+        run: |
+          ROOT="$(mktemp -d)"
+          python3 nexusctl.py --root "$ROOT" init
+          python3 nexusctl.py --root "$ROOT" serve --port 8799 &
+          for i in $(seq 1 30); do [ -f "$ROOT/control.token" ] && curl -fs -o /dev/null http://127.0.0.1:8799/ && break; sleep 0.5; done
+          TOKEN="$(cat "$ROOT/control.token")"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8799/api/health)" = 401
+          curl -fs -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8799/api/health | grep '"ok": true'
+          kill %1

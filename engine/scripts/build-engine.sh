@@ -1,0 +1,38 @@
+#!/bin/sh
+# Build the pinned Obscura engine (obscura + obscura-worker).
+# Features "render" and "stealth" are verified to exist in
+# crates/obscura-cli/Cargo.toml at the pinned ref (see upstream.lock).
+# V8 comes from rusty_v8 v150.4.0 prebuilt static libs, which are published for
+# x86_64/aarch64-unknown-linux-musl (release profile only), so --release is required.
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+ENGINE="$ROOT/vendor/obscura"
+FEATURES="${NEXUS_ENGINE_FEATURES:-render,stealth}"
+[ -d "$ENGINE/.git" ] || "$ROOT/scripts/bootstrap-engine.sh"
+if [ ! -f /etc/alpine-release ] && [ "${NEXUS_ALLOW_NON_ALPINE:-0}" != "1" ]; then
+  echo "Not Alpine. Set NEXUS_ALLOW_NON_ALPINE=1 only for an intentional portability build." >&2
+  exit 2
+fi
+export PATH="$HOME/.cargo/bin:$PATH"
+HOST="$(rustc -vV | sed -n 's/^host: //p')"
+if [ -f /etc/alpine-release ]; then
+  case "$HOST" in *unknown-linux-musl) ;; *) echo "Alpine build requires a musl Rust host target (got $HOST)." >&2; exit 3 ;; esac
+  # rustup's musl target links statically by default; make it explicit so the
+  # binary runs on any Alpine (or empty) root without musl version coupling.
+  export RUSTFLAGS="${RUSTFLAGS:--C target-feature=+crt-static}"
+fi
+export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+if command -v llvm-config >/dev/null 2>&1 && [ -z "${LIBCLANG_PATH:-}" ]; then
+  LIBCLANG_PATH="$(llvm-config --libdir)"; export LIBCLANG_PATH
+fi
+cd "$ENGINE"
+echo "Building obscura ($FEATURES) for $HOST at $(git rev-parse --short HEAD)"
+cargo build --release --locked -p obscura-cli --bin obscura --bin obscura-worker --features "$FEATURES"
+for b in obscura obscura-worker; do
+  [ -x "$ENGINE/target/release/$b" ] || { echo "Build reported success but $b is missing" >&2; exit 5; }
+done
+"$ENGINE/target/release/obscura" --version
+"$ROOT/scripts/verify-binary.sh" "$ENGINE/target/release/obscura"
+"$ROOT/scripts/verify-binary.sh" "$ENGINE/target/release/obscura-worker" --no-help
+echo "NEXUS engine build and local verification completed."

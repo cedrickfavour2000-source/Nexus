@@ -1,0 +1,11 @@
+[package]
+name = "nexus-control"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+nexus-core = { path = "../nexus-core" }
+nexus-profile = { path = "../nexus-profile" }
+serde.workspace = true
+serde_json.workspace = true

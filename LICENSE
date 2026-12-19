@@ -1,0 +1,3 @@
+NEXUS distribution scripts and documentation: MIT License.
+
+The vendored upstream engine is Obscura, separately licensed under Apache-2.0. Its complete license and notices are retained in vendor/obscura/LICENSE and upstream NOTICE files after bootstrap. This package does not relicense upstream code.

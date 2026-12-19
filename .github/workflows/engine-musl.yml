@@ -1,0 +1,48 @@
+name: engine-static-musl
+# Builds the pinned Obscura engine natively on Alpine and publishes the
+# binaries as an artifact. Heavy: first build is long; cargo caches are kept.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["engine/**", ".github/workflows/engine-musl.yml"]
+jobs:
+  alpine-x86_64:
+    runs-on: ubuntu-latest
+    container: alpine:3.23
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - name: Base tools
+        working-directory: /
+        run: apk add --no-cache git bash tar
+      - uses: actions/checkout@v4
+      - name: Build dependencies + stable musl Rust
+        run: ./scripts/minis-setup.sh
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /root/.cargo/registry
+            /root/.cargo/git
+            engine/vendor/obscura/target
+          key: obscura-musl-x86_64-${{ hashFiles('engine/upstream.lock') }}
+      - name: Clone pinned upstream
+        run: ./scripts/bootstrap-engine.sh
+      - name: Build static musl engine
+        env:
+          PATH: /root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+          CARGO_BUILD_JOBS: "4"
+        run: ./scripts/build-engine.sh
+      - name: Smoke test serve + /json/version
+        run: |
+          B=vendor/obscura/target/release/obscura
+          OBSCURA_CDP_TOKEN=0123456789abcdef0123456789abcdef $B serve --port 9333 --quiet &
+          for i in $(seq 1 60); do wget -q -O- --header "Authorization: Bearer 0123456789abcdef0123456789abcdef" http://127.0.0.1:9333/json/version && break; sleep 1; done
+          kill %1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obscura-x86_64-linux-musl
+          path: |
+            engine/vendor/obscura/target/release/obscura
+            engine/vendor/obscura/target/release/obscura-worker
