@@ -8,3 +8,6 @@ engine/vendor/
 *.log
 engine/dist/
 engine/.cargo-target/
+engine/.home/
+engine/.cargo-target-static/
+out/

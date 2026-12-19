@@ -92,3 +92,55 @@ jobs:
           path: |
             engine/dist/obscura
             engine/dist/obscura-worker
+  alpine-aarch64-static:
+    # Native ARM runner (free for public repos). Alpine runs via docker run
+    # because JS actions are not supported inside Alpine containers on arm64.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            engine/.home/.cargo/registry
+            engine/.home/.cargo/git
+            engine/.cargo-target-static
+          key: obscura-musl-aarch64-static-v1-${{ hashFiles('engine/upstream.lock') }}
+      - name: Build fully static aarch64 musl engine in Alpine 3.23
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work/engine \
+            -e HOME=/work/engine/.home -e CARGO_BUILD_JOBS=4 -e NEXUS_STATIC=1 \
+            -e CARGO_TARGET_DIR=/work/engine/.cargo-target-static \
+            alpine:3.23 sh -euc '
+              mkdir -p "$HOME"
+              apk add --no-cache git bash tar binutils file
+              ./scripts/minis-setup.sh
+              export PATH="$HOME/.cargo/bin:$PATH"
+              [ -d vendor/obscura/.git ] || rm -rf vendor/obscura
+              ./scripts/bootstrap-engine.sh
+              ./scripts/build-engine.sh
+              strip dist/obscura dist/obscura-worker
+              file dist/obscura dist/obscura-worker
+              dist/obscura --version
+              OBSCURA_CDP_TOKEN=0123456789abcdef0123456789abcdef dist/obscura serve --port 9333 --quiet &
+              PID=$!
+              ok=0
+              for i in $(seq 1 60); do wget -q -O- --header "Authorization: Bearer 0123456789abcdef0123456789abcdef" http://127.0.0.1:9333/json/version && { ok=1; break; }; sleep 1; done
+              kill "$PID" 2>/dev/null || true
+              [ "$ok" = 1 ] || { echo "smoke test failed" >&2; exit 7; }
+              mkdir -p /work/out/obscura-aarch64-linux-musl-static
+              cp dist/obscura dist/obscura-worker /work/out/obscura-aarch64-linux-musl-static/
+              chmod -R a+rwX /work/engine/.home /work/engine/.cargo-target-static /work/out || true
+            '
+      - name: Package
+        run: |
+          cd out
+          tar czf obscura-aarch64-linux-musl-static.tar.gz obscura-aarch64-linux-musl-static
+          sha256sum obscura-aarch64-linux-musl-static.tar.gz obscura-aarch64-linux-musl-static/* > SHA256SUMS-aarch64
+          cat SHA256SUMS-aarch64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obscura-aarch64-linux-musl-static
+          path: |
+            out/obscura-aarch64-linux-musl-static.tar.gz
+            out/SHA256SUMS-aarch64
