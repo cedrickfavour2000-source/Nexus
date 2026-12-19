@@ -31,7 +31,8 @@ if [ -z "${LIBCLANG_PATH:-}" ]; then
 fi
 echo "LIBCLANG_PATH=${LIBCLANG_PATH:-unset}"
 cd "$ENGINE"
-if [ -n "$TARGET_ARGS" ]; then OUT="$ENGINE/target/$HOST/release"; else OUT="$ENGINE/target/release"; fi
+TDIR="${CARGO_TARGET_DIR:-$ENGINE/target}"
+if [ -n "$TARGET_ARGS" ]; then OUT="$TDIR/$HOST/release"; else OUT="$TDIR/release"; fi
 echo "Building obscura ($FEATURES) for $HOST at $(git rev-parse --short HEAD)"
 cargo build --release --locked $TARGET_ARGS -p obscura-cli --bin obscura --bin obscura-worker --features "$FEATURES"
 for b in obscura obscura-worker; do

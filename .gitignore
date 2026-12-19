@@ -7,3 +7,4 @@ engine/vendor/
 .env
 *.log
 engine/dist/
+engine/.cargo-target/

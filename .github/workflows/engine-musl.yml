@@ -4,6 +4,7 @@ name: engine-static-musl
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ["engine/**", ".github/workflows/engine-musl.yml"]
 jobs:
   alpine-x86_64:
@@ -25,14 +26,15 @@ jobs:
           path: |
             /root/.cargo/registry
             /root/.cargo/git
-            engine/vendor/obscura/target
-          key: obscura-musl-x86_64-${{ hashFiles('engine/upstream.lock') }}
+            engine/.cargo-target
+          key: obscura-musl-x86_64-v2-${{ hashFiles('engine/upstream.lock') }}
       - name: Clone pinned upstream
         run: ./scripts/bootstrap-engine.sh
       - name: Build static musl engine
         env:
           PATH: /root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
           CARGO_BUILD_JOBS: "4"
+          CARGO_TARGET_DIR: ${{ github.workspace }}/engine/.cargo-target
         run: ./scripts/build-engine.sh
       - name: Smoke test serve + /json/version
         run: |
