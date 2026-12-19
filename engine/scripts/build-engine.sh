@@ -20,7 +20,30 @@ if [ -f /etc/alpine-release ]; then
   # rustup's musl toolchain defaults to crt-static, which breaks build scripts
   # that dlopen libclang (bindgen) and proc-macros. Build dynamically against
   # musl: runtime needs `apk add libgcc libstdc++` on Alpine.
-  export RUSTFLAGS="${RUSTFLAGS:--C target-feature=-crt-static}"
+  if [ "${NEXUS_STATIC:-0}" = "1" ]; then
+    # Fully static target binary while host build scripts/proc-macros stay
+    # dynamic (bindgen must dlopen libclang). Host == target triple here, so
+    # use cargo's host-config split (unstable; enabled on stable via
+    # RUSTC_BOOTSTRAP for cargo config only).
+    export RUSTC_BOOTSTRAP=1
+    mkdir -p "$ENGINE/.cargo"
+    cat > "$ENGINE/.cargo/config.toml" <<EOF
+[unstable]
+target-applies-to-host = true
+host-config = true
+
+target-applies-to-host = false
+
+[host]
+rustflags = ["-C", "target-feature=-crt-static"]
+
+[target.$HOST]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=-static-libstdc++", "-C", "link-arg=-static-libgcc"]
+EOF
+    TARGET_ARGS="--target $HOST"
+  else
+    export RUSTFLAGS="${RUSTFLAGS:--C target-feature=-crt-static}"
+  fi
 fi
 TARGET_ARGS="${TARGET_ARGS:-}"
 export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"

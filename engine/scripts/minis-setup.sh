@@ -6,7 +6,7 @@ case "$ARCH" in x86_64|aarch64) ;; *) echo "Unsupported Alpine musl architecture
 
 apk update
 apk add --no-cache \
-  bash build-base cmake clang llvm llvm-dev clang-dev clang-libs \
+  bash build-base cmake clang llvm llvm-dev clang-dev clang-libs libstdc++-dev g++ \
   python3 pkgconf musl-dev linux-headers curl git perl \
   ca-certificates openssl-dev zlib-dev libffi-dev file pax-utils \
   fontconfig ttf-dejavu

@@ -19,5 +19,9 @@ elif echo "$INFO" | grep -q 'ld-musl'; then
 elif echo "$INFO" | grep -Eq 'statically linked|static-pie'; then
   echo "Linkage: static (runs on any Linux root of this arch)"
 fi
+if [ "${NEXUS_STATIC:-0}" = "1" ] && ! echo "$INFO" | grep -Eq "statically linked|static-pie"; then
+  echo "NEXUS_STATIC=1 but binary is not static." >&2; ldd "$BIN" || true; exit 6
+fi
+ldd "$BIN" 2>&1 || true
 if [ "$NOHELP" != "--no-help" ]; then "$BIN" --help >/dev/null; fi
 echo "Binary checks passed: $BIN"
