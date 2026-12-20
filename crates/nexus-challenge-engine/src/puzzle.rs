@@ -167,7 +167,7 @@ impl PuzzleSolver for FixturePuzzleSolver {
                     return Err(PuzzleError::InvalidFixture);
                 }
                 let delta = (target_degrees - current_degrees).rem_euclid(360) as u32;
-                if delta % (*step_degrees as u32) != 0 {
+                if !delta.is_multiple_of(*step_degrees as u32) {
                     return Err(PuzzleError::InvalidFixture);
                 }
                 PuzzleAnswer::RotationSteps(delta / (*step_degrees as u32))
