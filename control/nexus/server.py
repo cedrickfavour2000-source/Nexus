@@ -133,6 +133,7 @@ class Handler(BaseHTTPRequestHandler):
         pid = unquote(parts[2])
         p = self._running(pid)
         m, args = self.server.manager.cdp, (pid, p["cdp_port"], p["cdp_token"])
+        m.set_emulation(pid, p.get("fingerprint") or {})
         try:
             if len(parts) == 4:
                 return self._json(201, m.open(*args, body.get("url") or "about:blank"))

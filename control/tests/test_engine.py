@@ -42,8 +42,7 @@ class EngineMappingTests(unittest.TestCase):
         self.assertEqual(env["OBSCURA_CDP_TOKEN"], p["cdp_token"])
         rep = engine.settings_report(p)
         self.assertIn("timezone", rep["applied"])
-        self.assertIn("viewport", rep["configured_only"])
-        self.assertNotIn("viewport", rep["applied"])
+        self.assertIn("viewport", rep["applied"])  # per tab via CDP Emulation
 
     def test_rejects_bad_platform_and_seed(self):
         with self.assertRaises(ValueError): self.store.create("X", {"platform": "android"})

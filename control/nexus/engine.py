@@ -44,13 +44,19 @@ APPLIED = {
     "cdp_token":    "env OBSCURA_CDP_TOKEN (Bearer auth on the profile's CDP port)",
 }
 
+# Applied per tab over CDP when the control plane attaches (cdp.emulation_calls).
+# Only tabs opened/driven through NEXUS get them; raw external CDP clients must
+# send the same Emulation calls themselves.
+CDP_APPLIED = {
+    "language": "CDP Emulation.setLocaleOverride + Accept-Language (per tab)",
+    "languages": "CDP Emulation.setUserAgentOverride acceptLanguage q-list (per tab)",
+    "viewport": "CDP Emulation.setDeviceMetricsOverride (per tab)",
+    "color_scheme": "CDP Emulation.setEmulatedMedia prefers-color-scheme (per tab)",
+    "reduced_motion": "CDP Emulation.setEmulatedMedia prefers-reduced-motion (per tab)",
+}
+
 # Stored in the profile but no upstream flag/env var exists at the pinned ref.
 CONFIGURED_ONLY = {
-    "language": "no locale/Accept-Language flag or env var upstream",
-    "languages": "no navigator.languages flag or env var upstream",
-    "viewport": "no window-size flag; OBSCURA_SHOT_W/H only size screenshots",
-    "color_scheme": "no prefers-color-scheme flag; set per page via CDP Emulation",
-    "reduced_motion": "no flag; set per page via CDP Emulation",
     "hardware_concurrency": "no flag or env var upstream",
     "device_memory_gb": "no flag or env var upstream",
 }
@@ -99,6 +105,9 @@ def settings_report(profile):
         applied["platform"] = APPLIED["platform"]
     if (profile.get("proxy") or {}).get("enabled"):
         applied["proxy"] = APPLIED["proxy"]
+    for key, why in CDP_APPLIED.items():
+        if fp.get(key) not in (None, "", [], False):
+            applied[key] = why
     for key, why in CONFIGURED_ONLY.items():
         if fp.get(key) not in (None, "", [], False):
             configured[key] = why

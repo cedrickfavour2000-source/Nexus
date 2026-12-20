@@ -206,11 +206,55 @@ class CDPConnection:
         sid = self.call("Target.attachToTarget", {"targetId": target_id, "flatten": True})["sessionId"]
         with self.lock:
             self.sessions[target_id] = sid
+        self.apply_emulation(sid)
         return sid
+
+    def apply_emulation(self, sid):
+        """Apply the profile's per-page settings (language, viewport, media)
+        on first attach. Upstream exposes these only as CDP Emulation calls
+        (crates/obscura-cdp/src/domains/emulation.rs), not as process flags."""
+        self.applied = getattr(self, "applied", {})
+        for method, params in emulation_calls(getattr(self, "emulation", None) or {}):
+            try:
+                self.call(method, params, sid)
+                self.applied[method] = "ok"
+            except CDPError as e:
+                self.applied[method] = "error: %s" % e
 
     def close(self):
         self.alive = False
         self.ws.close()
+
+
+def accept_language(langs):
+    """["en-US","en","fr"] -> "en-US,en;q=0.9,fr;q=0.8" (Chrome-style q-values)."""
+    out = []
+    for i, l in enumerate([x for x in langs if x][:10]):
+        out.append(l if i == 0 else "%s;q=%.1f" % (l, max(0.1, 1 - i / 10)))
+    return ",".join(out)
+
+
+def emulation_calls(fp):
+    calls = []
+    langs = fp.get("languages") or ([fp["language"]] if fp.get("language") else [])
+    if langs:
+        calls.append(("Emulation.setUserAgentOverride", {"userAgent": "", "acceptLanguage": accept_language(langs)}))
+    if fp.get("language"):
+        calls.append(("Emulation.setLocaleOverride", {"locale": fp["language"]}))
+    vp = fp.get("viewport") or {}
+    if vp.get("width") and vp.get("height"):
+        calls.append(("Emulation.setDeviceMetricsOverride", {
+            "width": int(vp["width"]), "height": int(vp["height"]),
+            "deviceScaleFactor": float(vp.get("device_scale_factor") or 1.0),
+            "mobile": bool(vp.get("mobile", False))}))
+    feats = []
+    if fp.get("color_scheme") in ("light", "dark"):
+        feats.append({"name": "prefers-color-scheme", "value": fp["color_scheme"]})
+    if fp.get("reduced_motion"):
+        feats.append({"name": "prefers-reduced-motion", "value": "reduce"})
+    if feats:
+        calls.append(("Emulation.setEmulatedMedia", {"features": feats}))
+    return calls
 
 
 class CDPManager:
@@ -220,6 +264,12 @@ class CDPManager:
         self.conns = {}
         self.lock = threading.Lock()
 
+    def set_emulation(self, pid, fp):
+        self.emulation = getattr(self, "emulation", {})
+        self.emulation[pid] = fp or {}
+        c = self.conns.get(pid)
+        if c: c.emulation = self.emulation[pid]
+
     def _conn(self, pid, port, token):
         with self.lock:
             c = self.conns.get(pid)
@@ -227,6 +277,7 @@ class CDPManager:
                 return c, False
             if c: c.close()
             c = CDPConnection(port, token)
+            c.emulation = getattr(self, "emulation", {}).get(pid)
             self.conns[pid] = c
             return c, True
 
@@ -262,8 +313,13 @@ class CDPManager:
         return self._run(pid, port, token, f)
 
     def open(self, pid, port, token, url):
-        return self._run(pid, port, token,
-                         lambda c: {"id": c.call("Target.createTarget", {"url": url or "about:blank"})["targetId"]})
+        def f(c):
+            tid = c.call("Target.createTarget", {"url": "about:blank"})["targetId"]
+            c.session(tid)  # attach + apply language/viewport before the first real load
+            if url and url != "about:blank":
+                c.call("Page.navigate", {"url": url}, c.session(tid))
+            return {"id": tid}
+        return self._run(pid, port, token, f)
 
     def close_tab(self, pid, port, token, tid):
         def f(c):

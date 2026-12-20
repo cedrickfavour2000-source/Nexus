@@ -13,9 +13,10 @@ NEXUS now maps timezone, geolocation, seed, identity index and proxy into the ch
 ## Independent controls
 - **Proxy egress:** changes public network route/IP. It is not equivalent to browser geolocation.
 - **Timezone:** changes the timezone exposed to page JavaScript.
-- **Locale:** the profile stores language preferences; page-level language emulation still needs a verified engine API.
+- **Locale / languages:** applied per tab over CDP when NEXUS opens or drives the tab: `Emulation.setLocaleOverride` (Intl/navigator.language) and `Emulation.setUserAgentOverride` with an Accept-Language q-list built from `languages`.
 - **Geolocation:** controls the coordinates returned by the upstream geolocation shim. Site permission behavior must be verified separately.
-- **Viewport/device scale:** stored as desired settings; apply only after a verified CDP emulation mapping is implemented.
+- **Viewport/device scale:** applied per tab with `Emulation.setDeviceMetricsOverride` (width, height, device_scale_factor, mobile). Color scheme and reduced motion use `Emulation.setEmulatedMedia`.
+- **Headless signals:** `--stealth` (profile `stealth: true`) keeps `navigator.webdriver === false`, real plugin lists and a consistent UA/client-hint/platform identity (upstream obscura-js tests). Pair it with a matching `platform`, `timezone`, `language` and proxy region so surfaces agree.
 - **Fingerprint seed and identity index:** stable, repeatable values. Avoid random-per-navigation mutation.
 
 ## Explicitly not claimed

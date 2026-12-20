@@ -107,3 +107,29 @@ Each profile's CDP port is bound to 127.0.0.1 and requires its own token.
 No CAPTCHA solving or access-control bypass. See `docs/SECURITY.md`.
 
 License: NEXUS code MIT; Obscura is Apache-2.0 (see `LICENSE`).
+
+## Agents: persistent session + Shield (0.8)
+
+`control/nexusagent.py` keeps **one** `obscura mcp --http` process alive so
+multi-step agent flows keep page state and snapshot refs between calls:
+
+```sh
+python3 control/nexusagent.py start --stealth            # loopback, random bearer token
+python3 control/nexusagent.py call browser_navigate '{"url":"https://example.com"}'
+python3 control/nexusagent.py call browser_snapshot
+python3 control/nexusagent.py call browser_click '{"ref":"e3"}'
+python3 control/nexusagent.py call browser_screenshot     # PNG saved to ~/.nexus/agent/
+python3 control/nexusagent.py stop
+```
+
+**Shield** (engine/docs/SHIELD.md): after any page-changing call it checks for a
+visible CAPTCHA / "verify you are human" page. It never solves it. It pauses,
+saves a screenshot and returns `{"status":"human_needed", "provider", "url", "screenshot"}`
+(exit code 3). Action tools are refused while paused. A person completes the check,
+then `nexusagent resume --reload` verifies the site no longer shows it and unpauses.
+
+Profiles: language, languages, viewport, color scheme and reduced motion are now
+applied per tab over CDP (see docs/FINGERPRINT-PRIVACY.md).
+
+Screenshots on emulated ARM (Minis): fixed in the 0.8 engine build. Check a device
+with `sh engine/scripts/cpu-check.sh`.
