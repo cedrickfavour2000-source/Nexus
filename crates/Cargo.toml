@@ -1,12 +1,6 @@
 [workspace]
 resolver = "2"
 members = [
-  "nexus-core",
-  "nexus-profile",
-  "nexus-supervisor",
-  "nexus-control",
-  "nexus-shield",
-  "nexus-compat",
   "nexus-challenge-engine",
 ]
 

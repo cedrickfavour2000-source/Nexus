@@ -35,7 +35,7 @@ nexus-challenge-engine = { path = "../nexus-challenge-engine" }
 
 ## Host integration
 
-Populate `PageSnapshot` from NEXUS's existing CDP/supervisor layer. `selectors` and `resource_urls` should be normalized, non-secret observations. Use `detect_all()` where multiple widgets/frames can coexist. Store workflow checkpoints in `nexus-supervisor`; do not put tokens or answers in checkpoint metadata.
+Populate `PageSnapshot` from NEXUS's existing CDP/supervisor layer. `selectors` and `resource_urls` should be normalized, non-secret observations. Use `detect_all()` where multiple widgets/frames can coexist. Store workflow checkpoints in the control plane (`control/`); do not put tokens or answers in checkpoint metadata.
 
 ## Production verifier
 

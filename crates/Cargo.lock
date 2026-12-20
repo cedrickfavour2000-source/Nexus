@@ -115,55 +115,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nexus-compat"
-version = "0.8.0"
-
-[[package]]
-name = "nexus-control"
-version = "0.8.0"
-dependencies = [
- "nexus-core",
- "nexus-profile",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "nexus-core"
-version = "0.8.0"
-dependencies = [
- "serde",
- "thiserror",
- "uuid",
-]
-
-[[package]]
-name = "nexus-profile"
-version = "0.8.0"
-dependencies = [
- "nexus-core",
- "serde",
- "serde_json",
- "thiserror",
- "uuid",
-]
-
-[[package]]
-name = "nexus-shield"
-version = "0.8.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "nexus-supervisor"
-version = "0.8.0"
-dependencies = [
- "nexus-core",
- "nexus-profile",
-]
-
-[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

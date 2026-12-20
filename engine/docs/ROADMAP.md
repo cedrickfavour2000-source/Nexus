@@ -32,3 +32,5 @@
 - WPT subtest reporting, real-world render corpus, Speedometer/JetStream where comparable.
 - Memory, cold-start, warm-start, tab scaling and workflow reliability.
 - Signed release artifacts and SBOM.
+
+> Note (2026-12-20): the 0.4 Rust crates named above were removed from the repo. The control plane lives in Python under `control/`.

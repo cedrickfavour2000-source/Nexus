@@ -22,3 +22,5 @@ Obscura already has a multi-crate Rust workspace and V8 has process/isolate cons
 - `nexus-compat`: Puppeteer/Playwright/CDP compatibility fixtures and conformance reporting.
 
 These crates are introduced in dependency order after the pinned engine's actual CLI and CDP surface are verified. They must not invent a second browser runtime.
+
+> Note (2026-12-20): the 0.4 Rust crates named above were removed from the repo. The control plane lives in Python under `control/`.
