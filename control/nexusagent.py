@@ -61,8 +61,70 @@ DETECT_JS = r"""(() => {
   if (/just a moment|attention required|verify you are human|security check|are you a robot/.test(t)) add('interstitial', 'title');
   const body = ((document.body && document.body.innerText) || '').slice(0, 4000).toLowerCase();
   if (/verify you are human|i'm not a robot|checking your browser|complete the security check|press (&|and) hold/.test(body)) add('interstitial', 'text');
+  // Observation for nexus-challenge-engine (detect_all): which registry selectors
+  // match, which scripts/resources loaded, and frame URLs. Read-only.
+  const needles = __NEEDLES__;
+  out.selectors = needles.filter(q => { try { return !!document.querySelector(q); } catch (e) { return false; } });
+  const res = new Set(Array.from(document.scripts).map(x => x.src).filter(Boolean));
+  try { for (const e of performance.getEntriesByType('resource')) res.add(e.name); } catch (e) {}
+  out.resource_urls = Array.from(res).slice(0, 500);
+  out.frames = frames.filter(Boolean).slice(0, 100).map(url => ({url}));
+  out.origin = location.origin;
   return JSON.stringify(out);
 })()"""
+
+# Fallback selector needles if the nexus-challenge binary is absent (mirrors
+# crates/nexus-challenge-engine/src/registry.rs; the binary's list wins).
+DEFAULT_NEEDLES = [".g-recaptcha", "#recaptcha", ".rc-imageselect", ".rc-audiochallenge",
+                   ".grecaptcha-badge", ".cf-turnstile", "#challenge-running", "#challenge-stage",
+                   ".h-captcha", "#hcaptcha", ".arkose", "#arkose-container", ".geetest_holder",
+                   ".geetest_slider", "#aws-waf-captcha", ".captcha-text", "input[name='captcha']"]
+
+
+def challenge_bin():
+    """Locate nexus-challenge: $NEXUS_CHALLENGE_BIN, next to obscura, or PATH."""
+    cand = [os.environ.get("NEXUS_CHALLENGE_BIN")]
+    ob = _load().get("obscura") if os.path.exists(STATE) else None
+    if ob:
+        cand.append(os.path.join(os.path.dirname(os.path.abspath(ob)), "nexus-challenge"))
+    cand.append(shutil.which("nexus-challenge"))
+    for c in cand:
+        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+            return c
+    return None
+
+
+def engine_needles(binary):
+    if binary:
+        try:
+            r = subprocess.run([binary, "selectors"], capture_output=True, text=True, timeout=10)
+            if r.returncode == 0:
+                return json.loads(r.stdout)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    return DEFAULT_NEEDLES
+
+
+def engine_detect(binary, probe, session_id="nexusagent", page_id="active"):
+    """Run detect_all() via the Rust engine. Returns list of detections, or None if unavailable."""
+    if not binary:
+        return None
+    snap = {"session_id": session_id, "page_id": page_id,
+            "origin": probe.get("origin") or "", "url": probe.get("url") or "",
+            "title": probe.get("title"), "frames": probe.get("frames") or [],
+            "selectors": probe.get("selectors") or [], "resource_urls": probe.get("resource_urls") or [],
+            "signals": {"challenge_detected": "true" if probe.get("signals") else "false"}}
+    try:
+        r = subprocess.run([binary, "detect"], input=json.dumps(snap), capture_output=True,
+                           text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode not in (0, 3):
+        return None
+    try:
+        return json.loads(r.stdout).get("detections") or []
+    except ValueError:
+        return None
 
 
 def _load():
@@ -136,7 +198,9 @@ def _text(res):
 
 
 def shield_check(sess, save_shot=True):
-    res = sess.tool("browser_evaluate", {"expression": DETECT_JS}, timeout=60)
+    binary = challenge_bin()
+    js = DETECT_JS.replace("__NEEDLES__", json.dumps(engine_needles(binary)))
+    res = sess.tool("browser_evaluate", {"expression": js}, timeout=60)
     if res.get("isError"):
         return {"status": "unknown", "error": _text(res)}
     try:
@@ -144,11 +208,18 @@ def shield_check(sess, save_shot=True):
     except ValueError:
         return {"status": "unknown", "error": "unparseable probe result"}
     found, provider = classify(probe)
+    detections = engine_detect(binary, probe)
+    if detections:
+        best = max(detections, key=lambda d: d.get("confidence", 0))
+        if best.get("provider") != "generic" or not found:
+            provider = "%s:%s" % (best.get("provider"), best.get("kind"))
+        found = True
     if not found:
-        return {"status": "ok", "url": probe.get("url")}
+        return {"status": "ok", "url": probe.get("url"), "engine": bool(binary)}
     out = {"status": "human_needed", "state": "awaiting_human", "provider": provider,
            "url": probe.get("url"), "title": probe.get("title"),
-           "signals": probe.get("signals"),
+           "signals": probe.get("signals"), "detections": detections or [],
+           "engine": "nexus-challenge" if binary else "js-heuristic",
            "next": "A person must complete this check on the site. Then run: nexusagent resume"}
     if save_shot:
         try:

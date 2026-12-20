@@ -39,3 +39,22 @@ class Emulation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EngineBridge(unittest.TestCase):
+    def test_no_binary_returns_none(self):
+        self.assertIsNone(nexusagent.engine_detect(None, {"url": "https://a"}))
+        self.assertEqual(nexusagent.engine_needles(None), nexusagent.DEFAULT_NEEDLES)
+
+    def test_needles_substituted(self):
+        js = nexusagent.DETECT_JS.replace("__NEEDLES__", "[]")
+        self.assertNotIn("__NEEDLES__", js)
+
+    @unittest.skipUnless(os.environ.get("NEXUS_CHALLENGE_BIN"), "nexus-challenge not built")
+    def test_real_binary(self):
+        b = os.environ["NEXUS_CHALLENGE_BIN"]
+        d = nexusagent.engine_detect(b, {"url": "https://s.example/", "origin": "https://s.example",
+                                         "selectors": [".cf-turnstile"], "signals": []})
+        self.assertTrue(any(x["provider"] == "turnstile" for x in d))
+        self.assertEqual(nexusagent.engine_detect(b, {"url": "https://s.example/", "origin": "https://s.example"}), [])
+        self.assertIn(".cf-turnstile", nexusagent.engine_needles(b))

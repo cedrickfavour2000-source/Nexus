@@ -1,0 +1,47 @@
+name: challenge-engine
+# nexus-challenge-engine: fmt, clippy (-D warnings), tests, docs, and the
+# Python Shield bridge against the real binary. Detection/handoff only.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["crates/**", "control/nexusagent.py", "control/tests/**", ".github/workflows/challenge-engine.yml"]
+  push:
+    branches: [main]
+    paths: ["crates/**", "control/nexusagent.py", "control/tests/**", ".github/workflows/challenge-engine.yml"]
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crates
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            crates/target
+          key: challenge-${{ runner.os }}-${{ hashFiles('crates/Cargo.lock') }}
+      - name: fmt
+        run: cargo fmt -p nexus-challenge-engine --check
+      - name: clippy
+        run: cargo clippy -p nexus-challenge-engine --all-targets --locked -- -D warnings
+      - name: test
+        run: cargo test -p nexus-challenge-engine --locked
+      - name: docs
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc -p nexus-challenge-engine --no-deps --locked
+      - name: MSRV 1.89 build
+        run: |
+          rustup toolchain install 1.89 --profile minimal
+          cargo +1.89 build -p nexus-challenge-engine --locked
+      - name: Shield bridge against real binary
+        working-directory: control
+        run: |
+          (cd ../crates && cargo build -p nexus-challenge-engine --bin nexus-challenge --locked)
+          NEXUS_CHALLENGE_BIN=$GITHUB_WORKSPACE/crates/target/debug/nexus-challenge python3 -m unittest tests.test_agent_shield -v

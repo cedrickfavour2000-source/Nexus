@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["engine/**", ".github/workflows/engine-musl.yml"]
+    paths: ["engine/**", "crates/nexus-challenge-engine/**", "crates/Cargo.*", "control/nexusagent.py", ".github/workflows/engine-musl.yml"]
 jobs:
   alpine-x86_64:
     runs-on: ubuntu-latest
@@ -137,8 +137,21 @@ jobs:
               done
               cmp /tmp/shot.png /tmp/shot-nocrc.png && echo "screenshot OK (hw and table CRC paths agree)"
               mkdir -p /work/out && cp /tmp/shot.png /work/out/screenshot-smoke.png
+              # nexus-challenge (challenge detection CLI), fully static.
+              apk add --no-cache python3
+              ( cd /work/crates && CARGO_TARGET_DIR=/work/engine/.cargo-target-static/crates \
+                RUSTFLAGS="-C target-feature=+crt-static" \
+                cargo build --release --locked -p nexus-challenge-engine --bin nexus-challenge )
+              NC=/work/engine/.cargo-target-static/crates/release/nexus-challenge
+              strip "$NC"; file "$NC"; "$NC" --version
+              file "$NC" | grep -q "statically linked\|static-pie" || { echo "nexus-challenge not static" >&2; exit 9; }
+              printf "{\"session_id\":\"s\",\"page_id\":\"p\",\"origin\":\"https://x.example\",\"url\":\"https://x.example/\",\"selectors\":[\".cf-turnstile\"]}" \
+                | "$NC" detect > /tmp/det.json && rc=0 || rc=$?
+              [ "$rc" = 3 ] && grep -q human_needed /tmp/det.json || { echo "nexus-challenge smoke failed ($rc)" >&2; exit 10; }
+              ( cd /work/control && NEXUS_CHALLENGE_BIN="$NC" python3 -m unittest tests.test_agent_shield -v )
               mkdir -p /work/out/obscura-aarch64-linux-musl-static
-              cp dist/obscura dist/obscura-worker /work/out/obscura-aarch64-linux-musl-static/
+              cp dist/obscura dist/obscura-worker "$NC" /work/out/obscura-aarch64-linux-musl-static/
+              cp /work/control/nexusagent.py /work/engine/scripts/cpu-check.sh /work/out/obscura-aarch64-linux-musl-static/
               chmod -R a+rwX /work/engine/.home /work/engine/.cargo-target-static /work/out || true
             '
       - name: Package

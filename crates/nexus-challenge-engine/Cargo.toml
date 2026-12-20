@@ -1,0 +1,32 @@
+[package]
+name = "nexus-challenge-engine"
+version = "0.2.1"
+edition = "2021"
+license = "MIT"
+rust-version = "1.89"
+description = "Provider-neutral challenge taxonomy, detection, authorized verification, fixture puzzle evaluation, and workflow continuity for NEXUS"
+
+[lib]
+name = "nexus_challenge_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nexus-challenge"
+path = "src/bin/nexus-challenge.rs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "std", "ansi"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

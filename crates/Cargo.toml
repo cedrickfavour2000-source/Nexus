@@ -7,10 +7,11 @@ members = [
   "nexus-control",
   "nexus-shield",
   "nexus-compat",
+  "nexus-challenge-engine",
 ]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.8.0"
 edition = "2021"
 license = "MIT"
 

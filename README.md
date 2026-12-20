@@ -133,3 +133,11 @@ applied per tab over CDP (see docs/FINGERPRINT-PRIVACY.md).
 
 Screenshots on emulated ARM (Minis): fixed in the 0.8 engine build. Check a device
 with `sh engine/scripts/cpu-check.sh`.
+
+## Challenge engine (0.8)
+
+`crates/nexus-challenge-engine` (v0.2.1) does provider detection (`detect_all()`)
+for reCAPTCHA, Turnstile, hCaptcha, Arkose, GeeTest, AWS WAF and generic signals.
+Shield calls its `nexus-challenge` CLI after each page change; any hit means
+`human_needed` + screenshot. It ships in the aarch64 static release next to `obscura`.
+Verification is only for exact origins you own; puzzle code is fixtures-only.
