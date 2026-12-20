@@ -128,6 +128,15 @@ jobs:
               for i in $(seq 1 60); do wget -q -O- --header "Authorization: Bearer 0123456789abcdef0123456789abcdef" http://127.0.0.1:9333/json/version && { ok=1; break; }; sleep 1; done
               kill "$PID" 2>/dev/null || true
               [ "$ok" = 1 ] || { echo "smoke test failed" >&2; exit 7; }
+              # Screenshot smoke test: PNG encode path (crc32) + raster.
+              printf "<html><body><h1>NEXUS</h1><p>screenshot smoke</p></body></html>" > /tmp/shot.html
+              dist/obscura fetch file:///tmp/shot.html --screenshot /tmp/shot.png
+              NEXUS_NO_HW_CRC=1 dist/obscura fetch file:///tmp/shot.html --screenshot /tmp/shot-nocrc.png
+              for f in /tmp/shot.png /tmp/shot-nocrc.png; do
+                [ -s "$f" ] && head -c 8 "$f" | od -An -tx1 | grep -q "89 50 4e 47" || { echo "screenshot smoke failed: $f" >&2; exit 8; }
+              done
+              cmp /tmp/shot.png /tmp/shot-nocrc.png && echo "screenshot OK (hw and table CRC paths agree)"
+              mkdir -p /work/out && cp /tmp/shot.png /work/out/screenshot-smoke.png
               mkdir -p /work/out/obscura-aarch64-linux-musl-static
               cp dist/obscura dist/obscura-worker /work/out/obscura-aarch64-linux-musl-static/
               chmod -R a+rwX /work/engine/.home /work/engine/.cargo-target-static /work/out || true
@@ -136,6 +145,7 @@ jobs:
         run: |
           cd out
           tar czf obscura-aarch64-linux-musl-static.tar.gz obscura-aarch64-linux-musl-static
+          sh ../engine/scripts/cpu-check.sh || true
           sha256sum obscura-aarch64-linux-musl-static.tar.gz obscura-aarch64-linux-musl-static/* > SHA256SUMS-aarch64
           cat SHA256SUMS-aarch64
       - uses: actions/upload-artifact@v4
@@ -144,3 +154,4 @@ jobs:
           path: |
             out/obscura-aarch64-linux-musl-static.tar.gz
             out/SHA256SUMS-aarch64
+            out/screenshot-smoke.png

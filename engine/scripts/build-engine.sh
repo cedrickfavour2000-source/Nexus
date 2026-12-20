@@ -49,6 +49,18 @@ EOF
   fi
 fi
 TARGET_ARGS="${TARGET_ARGS:-}"
+# NEXUS source patches for portability on emulated/minimal ARMv8 cores.
+# crc32fast: don't trust the crc HWCAP alone (SIGILL in PNG screenshots on
+# Minis). Applied as a [patch.crates-io] so the upstream checkout stays pinned.
+if [ "${NEXUS_SKIP_PATCHES:-0}" != "1" ]; then
+  if ! grep -q '^# NEXUS-PATCHES' "$ENGINE/Cargo.toml"; then
+    if grep -q '^\[patch.crates-io\]' "$ENGINE/Cargo.toml"; then
+      echo "Upstream already has [patch.crates-io]; merge NEXUS patches by hand." >&2; exit 6
+    fi
+    printf '\n# NEXUS-PATCHES\n[patch.crates-io]\ncrc32fast = { path = "%s" }\n' "$ROOT/patches/crc32fast" >> "$ENGINE/Cargo.toml"
+  fi
+  (cd "$ENGINE" && cargo update -p crc32fast)
+fi
 export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 if [ -z "${LIBCLANG_PATH:-}" ]; then

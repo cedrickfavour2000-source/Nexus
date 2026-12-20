@@ -9,6 +9,8 @@ REPO="$(sed -n 's/^repository=//p' "$LOCK")"
 
 mkdir -p "$ROOT/vendor"
 if [ -d "$DEST/.git" ]; then
+  # Drop NEXUS build-time edits ([patch.crates-io] + lockfile) before moving.
+  git -C "$DEST" checkout -- Cargo.toml Cargo.lock 2>/dev/null || true
   git -C "$DEST" fetch --depth 1 origin "$REF"
 else
   [ ! -e "$DEST" ] || { echo "$DEST exists but is not a git checkout; move it aside first." >&2; exit 1; }
