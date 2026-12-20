@@ -141,8 +141,8 @@ jobs:
               apk add --no-cache python3
               ( cd /work/crates && CARGO_TARGET_DIR=/work/engine/.cargo-target-static/crates \
                 RUSTFLAGS="-C target-feature=+crt-static" \
-                cargo build --release --locked -p nexus-challenge-engine --bin nexus-challenge )
-              NC=/work/engine/.cargo-target-static/crates/release/nexus-challenge
+                cargo build --release --locked --target aarch64-unknown-linux-musl -p nexus-challenge-engine --bin nexus-challenge )
+              NC=/work/engine/.cargo-target-static/crates/aarch64-unknown-linux-musl/release/nexus-challenge
               strip "$NC"; file "$NC"; "$NC" --version
               file "$NC" | grep -q "statically linked\|static-pie" || { echo "nexus-challenge not static" >&2; exit 9; }
               printf "{\"session_id\":\"s\",\"page_id\":\"p\",\"origin\":\"https://x.example\",\"url\":\"https://x.example/\",\"selectors\":[\".cf-turnstile\"]}" \
